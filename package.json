@@ -1,0 +1,42 @@
+{
+  "name": "dreamer-city",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dreamer City — a browser-based 3D community city where every house is a hand-made model of a real home.",
+  "packageManager": "pnpm@10.5.2",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @dreamer/api --filter @dreamer/web dev",
+    "dev:api": "pnpm --filter @dreamer/api dev",
+    "dev:web": "pnpm --filter @dreamer/web dev",
+    "build": "pnpm db:generate && pnpm --filter @dreamer/api build && pnpm --filter @dreamer/web build",
+    "typecheck": "pnpm -r typecheck",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:generate": "prisma generate --schema packages/database/prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema packages/database/prisma/schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema packages/database/prisma/schema.prisma",
+    "db:seed": "tsx packages/database/src/seed.ts",
+    "db:studio": "prisma studio --schema packages/database/prisma/schema.prisma",
+    "admin:create": "tsx packages/database/src/create-admin.ts",
+    "fixture:glb": "tsx scripts/make-test-glb.ts",
+    "test:e2e-api": "tsx scripts/api-smoke-test.ts"
+  },
+  "devDependencies": {
+    "dotenv": "^16.4.7",
+    "prisma": "^6.19.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "prisma",
+      "esbuild",
+      "sharp"
+    ]
+  }
+}

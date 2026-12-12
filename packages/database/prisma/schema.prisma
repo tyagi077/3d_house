@@ -1,0 +1,349 @@
+// Dreamer City database schema.
+// Run migrations from the repository root:  pnpm db:migrate
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ────────────────────────────────────────────────────
+
+enum SubmissionStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  MODELING
+  MODEL_READY
+  PUBLISHED
+  REJECTED
+  NEEDS_INFO
+  ON_HOLD
+}
+
+enum HouseType {
+  INDEPENDENT_HOUSE
+  VILLA
+  APARTMENT
+  BUNGALOW
+  ROW_HOUSE
+  FARMHOUSE
+  VILLAGE_HOUSE
+  OTHER
+}
+
+enum HouseStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum PlotStatus {
+  AVAILABLE
+  RESERVED
+  OCCUPIED
+  DISABLED
+}
+
+enum BlockType {
+  RESIDENTIAL
+  VILLAGE
+  DOWNTOWN
+  PARK
+  TEMPLE
+  ENTERTAINMENT
+}
+
+enum DistrictKind {
+  DOWNTOWN
+  RESIDENTIAL
+  VILLAGE
+  ENTERTAINMENT
+  PARKS
+}
+
+enum AdminRole {
+  OWNER
+  EDITOR
+}
+
+// ── People ───────────────────────────────────────────────────
+
+/// A community member, identified by Instagram handle. No password, no login:
+/// submitters track their request with a secret tracking link.
+model User {
+  id                String       @id @default(cuid())
+  instagramUsername String       @unique
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  submissions       Submission[]
+  houses            House[]
+}
+
+model Admin {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  name         String
+  passwordHash String
+  role         AdminRole      @default(EDITOR)
+  disabled     Boolean        @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     AdminSession[]
+  logs         AdminLog[]
+  notes        SubmissionNote[]
+}
+
+model AdminSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  adminId   String
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  ip        String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+model AdminLog {
+  id         String   @id @default(cuid())
+  adminId    String?
+  admin      Admin?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+// ── Submissions ──────────────────────────────────────────────
+
+model Submission {
+  id                    String           @id @default(cuid())
+  /// Public reference SUB-00001 is derived from this number.
+  number                Int              @unique @default(autoincrement())
+  /// SHA-256 of the secret tracking token. The token itself is never stored.
+  trackingTokenHash     String           @unique
+  userId                String
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  instagramUsername     String
+  houseName             String
+  houseType             HouseType
+  floorCount            Int
+  cityOrVillage         String
+  architecturalDetails  String?
+  preferredNeighborhood String?
+  instructions          String?
+  permissionAccepted    Boolean
+  status                SubmissionStatus @default(SUBMITTED)
+  /// Latest message to the submitter (shown on the tracking page).
+  statusMessage         String?
+  removalRequestedAt    DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  photos SubmissionPhoto[]
+  notes  SubmissionNote[]
+  events SubmissionEvent[]
+  house  House?
+
+  @@index([status, createdAt])
+  @@index([instagramUsername])
+}
+
+model SubmissionPhoto {
+  id           String     @id @default(cuid())
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  /// Object key in the PRIVATE bucket. Never exposed publicly.
+  storageKey   String     @unique
+  contentType  String
+  sizeBytes    Int
+  createdAt    DateTime   @default(now())
+
+  @@index([submissionId])
+}
+
+/// Internal admin notes — never shown to the submitter.
+model SubmissionNote {
+  id           String     @id @default(cuid())
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  adminId      String?
+  admin        Admin?     @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  body         String
+  createdAt    DateTime   @default(now())
+
+  @@index([submissionId])
+}
+
+/// Status history shown on the public tracking page.
+model SubmissionEvent {
+  id           String           @id @default(cuid())
+  submissionId String
+  submission   Submission       @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  status       SubmissionStatus
+  message      String?
+  createdAt    DateTime         @default(now())
+
+  @@index([submissionId, createdAt])
+}
+
+// ── City ─────────────────────────────────────────────────────
+
+model District {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  name        String
+  kind        DistrictKind
+  color       String
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  blocks      CityBlock[]
+  plots       Plot[]
+  houses      House[]
+}
+
+/// A streaming unit of CITY.CHUNK_CELLS × CITY.CHUNK_CELLS grid cells.
+model CityChunk {
+  /// "<chunkX>_<chunkZ>"
+  id        String      @id
+  chunkX    Int
+  chunkZ    Int
+  createdAt DateTime    @default(now())
+  blocks    CityBlock[]
+
+  @@unique([chunkX, chunkZ])
+}
+
+model CityBlock {
+  id         String    @id @default(cuid())
+  number     Int       @unique @default(autoincrement())
+  districtId String
+  district   District  @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  chunkId    String
+  chunk      CityChunk @relation(fields: [chunkId], references: [id], onDelete: Restrict)
+  gridX      Int
+  gridZ      Int
+  type       BlockType
+  /// Seed for deterministic scenery (tower heights, tree placement).
+  seed       Int
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  plots      Plot[]
+
+  @@unique([gridX, gridZ])
+  @@index([chunkId])
+}
+
+model Plot {
+  id         String     @id @default(cuid())
+  /// Human-readable code, e.g. "heights-001"
+  code       String     @unique
+  districtId String
+  district   District   @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  blockId    String
+  block      CityBlock  @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  /// World coordinates of the plot centre (fictional game-world metres).
+  x          Float
+  y          Float      @default(0)
+  z          Float
+  width      Float
+  depth      Float
+  rotationY  Float      @default(0)
+  status     PlotStatus @default(AVAILABLE)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  /// The house assigned to this plot (one at most — enforced by House.plotId @unique).
+  house      House?
+
+  @@index([status])
+  @@index([blockId])
+  @@index([districtId, status])
+}
+
+// ── Houses ───────────────────────────────────────────────────
+
+model House {
+  id                String      @id @default(cuid())
+  /// Public code DREAM-0001 is derived from this number.
+  number            Int         @unique @default(autoincrement())
+  ownerId           String?
+  owner             User?       @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  submissionId      String?     @unique
+  submission        Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  houseName         String
+  instagramUsername String
+
+  /// Draft model in the PRIVATE bucket (what the admin uploaded).
+  modelKey          String?
+  /// Published copy in the PUBLIC bucket, set on publish.
+  publicModelKey    String?
+  /// Public CDN URL of the published model.
+  modelUrl          String?
+  modelFileSize     Int?
+  modelVersion      Int         @default(0)
+  modelValidation   Json?
+
+  districtId        String?
+  district          District?   @relation(fields: [districtId], references: [id], onDelete: SetNull)
+  plotId            String?     @unique
+  plot              Plot?       @relation(fields: [plotId], references: [id], onDelete: SetNull)
+
+  /// Offset of the model inside its plot, in plot-local metres.
+  offsetX           Float       @default(0)
+  offsetZ           Float       @default(0)
+  /// Rotation relative to the plot's street-facing direction (radians).
+  rotationOffset    Float       @default(0)
+  /// Final world transform (derived from plot + offsets on the server).
+  positionX         Float       @default(0)
+  positionY         Float       @default(0)
+  positionZ         Float       @default(0)
+  rotationY         Float       @default(0)
+  scale             Float       @default(1)
+
+  status            HouseStatus @default(DRAFT)
+  publishedAt       DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  visits            HouseVisit[]
+
+  @@index([status, publishedAt])
+  @@index([instagramUsername])
+  @@index([districtId])
+}
+
+model HouseVisit {
+  id          String   @id @default(cuid())
+  houseId     String
+  house       House    @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  /// Salted daily hash of IP + user agent. No raw IPs are stored.
+  visitorHash String
+  source      String   @default("city")
+  createdAt   DateTime @default(now())
+
+  @@index([houseId, createdAt])
+}
+
+/// One row per anonymous explorer per day (salted hash, no raw IPs).
+model ExplorerVisit {
+  id          String   @id @default(cuid())
+  visitorHash String
+  day         String
+  createdAt   DateTime @default(now())
+
+  @@unique([visitorHash, day])
+}

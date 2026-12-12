@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: var(--font-baloo), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+  --color-brand: #ff6a3d;
+  --color-brand-dark: #e8532a;
+  --color-cream: #fff8ec;
+  --color-ink: #1d2433;
+  --color-grass: #7fd05a;
+  --color-road: #4a4d55;
+  --color-sky: #cfe8ff;
+  --color-lane: #ffcc1a;
+}
+
+html,
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 font-extrabold text-white shadow-[0_4px_0_#c2441f] transition hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#c2441f] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 font-extrabold text-ink shadow-[0_4px_0_#e3d7c3] ring-1 ring-[#eadfca] transition hover:bg-[#fffdf8] active:translate-y-[2px] active:shadow-[0_2px_0_#e3d7c3] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#e5322d] px-4 py-2 font-extrabold text-white shadow-[0_3px_0_#a51f1b] transition active:translate-y-[2px] disabled:opacity-60;
+  }
+  .card {
+    @apply rounded-3xl bg-white p-5 shadow-[0_6px_0_#efe3cf] ring-1 ring-[#f0e6d4];
+  }
+  .input {
+    @apply w-full rounded-xl border-2 border-[#eadfca] bg-white px-3.5 py-2.5 text-[15px] font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-brand;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-extrabold text-ink;
+  }
+  .field-error {
+    @apply mt-1 text-sm font-semibold text-[#d92d20];
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold;
+  }
+}
+
+/* asphalt stripe used as a section divider */
+.road-divider {
+  height: 22px;
+  background:
+    repeating-linear-gradient(90deg, var(--color-lane) 0 26px, transparent 26px 52px) center / 100% 4px no-repeat,
+    var(--color-road);
+}

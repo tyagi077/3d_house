@@ -1,0 +1,25 @@
+node_modules
+.pnpm-store
+dist
+.next
+.next-build
+out
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# env / secrets
+.env
+.env.*
+!.env.example
+apps/web/.env.local
+
+# local object storage (dev driver)
+storage/
+
+# generated fixtures
+fixtures/*.glb
+
+.DS_Store
+Thumbs.db
+*.log
