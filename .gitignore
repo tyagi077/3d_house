@@ -15,7 +15,7 @@ next-env.d.ts
 apps/web/.env.local
 
 # local object storage (dev driver)
-storage/
+/storage/
 
 # generated fixtures
 fixtures/*.glb
